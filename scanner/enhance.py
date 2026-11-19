@@ -1,11 +1,9 @@
-# scanner/enhance.py
 import cv2
 import numpy as np
 
 
 def enhance_input(image):
-    """Apply CLAHE to the L channel to balance uneven lighting.
-    (Không dùng trước bước detect nữa: CLAHE làm mờ chênh lệch giấy/nền.)"""
+    """Apply CLAHE to the L channel to balance uneven lighting."""
     lab      = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
     l, a, b  = cv2.split(lab)
     clahe    = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
