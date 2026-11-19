@@ -15,10 +15,7 @@ def enhance_input(image):
 
 
 def _flatten_background(gray):
-    """
-    Ước lượng 'màu giấy' tại mỗi điểm bằng closing với kernel lớn (xóa chữ),
-    rồi chia ảnh cho nền -> giấy trắng đều, bóng đổ / ánh sáng không đều biến mất.
-    """
+
     h, w = gray.shape
     k = max(15, int(min(h, w) / 25)) | 1
     small = cv2.resize(gray, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
