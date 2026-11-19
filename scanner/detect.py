@@ -1,18 +1,3 @@
-"""
-Phát hiện 4 góc tài liệu trong ảnh.
-
-Ý tưởng chính:
-  1. Làm việc trên ảnh thu nhỏ (cao ~500px) và XÓA CHỮ bằng morphological closing
-     -> chỉ còn lại các mảng sáng/tối lớn (giấy, bàn, nền).
-  2. Sinh NHIỀU tứ giác ứng viên bằng 2 cách bổ trợ nhau:
-       a) Contour (Canny + tách theo độ sáng) — tốt khi tờ giấy tách bạch khỏi nền.
-       b) Đường thẳng Hough — tốt khi viền giấy bị DÍNH với vật khác (bàn trắng,
-          tấm lót chuột, trang sách bên cạnh) nên không tạo được contour khép kín.
-  3. Chấm điểm mọi ứng viên bằng CÙNG một thước đo: dọc 4 cạnh, có bao nhiêu
-     phần trăm điểm thực sự là mép "trong sáng – ngoài tối" (gradient theo pháp tuyến).
-     Khối chữ / khung bảng / mép bàn không thỏa điều kiện này nên bị loại.
-  4. Chọn ứng viên tốt nhất, tinh chỉnh cạnh bằng fitLine, phóng về ảnh gốc.
-"""
 import itertools
 import cv2
 import numpy as np
@@ -21,7 +6,6 @@ WORK_HEIGHT = 500          # chiều cao ảnh dùng để phát hiện
 OUTSIDE_TOL = 0.12         # góc giấy được phép nằm ngoài khung ảnh tối đa 12% kích thước ảnh
 
 
-# ─────────────────────────── Sắp xếp góc ───────────────────────────
 def order_points(pts):
     """
     Sắp 4 điểm theo thứ tự TL, TR, BR, BL.
@@ -43,7 +27,6 @@ def compute_output_size(rect):
     return maxW, maxH
 
 
-# ─────────────────────────── Tiền xử lý ───────────────────────────
 def _remove_text(gray):
     """Closing trên ảnh xám: lấp nét chữ/đường kẻ đen bằng màu giấy xung quanh."""
     h, w = gray.shape
@@ -62,7 +45,6 @@ def _auto_canny(img, sigma=0.5):
     return cv2.Canny(img, hi * sigma, hi)
 
 
-# ─────────────────────────── Sinh ứng viên: contour ───────────────────────────
 def _edge_maps(gray, paper):
     k = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
     maps = []
@@ -88,7 +70,6 @@ def _brightness_maps(paper):
 
 
 def _quad_from_contour(c):
-    """Xấp xỉ contour thành đúng 4 đỉnh bằng approxPolyDP với epsilon tăng dần."""
     hull = cv2.convexHull(c)
     peri = cv2.arcLength(hull, True)
     for eps in np.linspace(0.01, 0.08, 15):
@@ -111,7 +92,6 @@ def _contour_candidates(gray, paper):
     return quads
 
 
-# ─────────────────────────── Sinh ứng viên: Hough lines ───────────────────────────
 def _hough_lines(edges, max_lines=14):
     """Lấy các đường thẳng mạnh nhất (rho, theta), bỏ các đường gần trùng nhau."""
     h, w = edges.shape
@@ -174,7 +154,6 @@ def _line_candidates(paper):
     return quads
 
 
-# ─────────────────────────── Chấm điểm ───────────────────────────
 def _interior_angles(q):
     q = order_points(q)
     angs = []
@@ -187,7 +166,6 @@ def _interior_angles(q):
 
 
 class _Grad:
-    """Gradient của ảnh đã xóa chữ, dùng để đo 'độ là mép giấy' của một cạnh."""
     def __init__(self, paper):
         g = paper.astype(np.float32)
         self.gx = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3)
@@ -198,7 +176,6 @@ class _Grad:
         self.thr = float(np.clip(np.percentile(mag, 95) * 0.35, 6, 40))
 
     def side_support(self, a, b, center, n_samples=48, search=3):
-        """Tỉ lệ điểm trên cạnh ab là mép 'trong sáng, ngoài tối'. Điểm ngoài ảnh = không hỗ trợ."""
         d = b - a
         n = np.array([-d[1], d[0]], np.float32)
         n /= np.linalg.norm(n) + 1e-9
@@ -304,11 +281,7 @@ def _side_line(a, b):
 
 
 def refine_quad(quad, grad, D=None):
-    """
-    Tinh chỉnh tứ giác cho khớp mép giấy thật: với mỗi cạnh, dò dọc pháp tuyến tìm điểm
-    có gradient 'trong sáng - ngoài tối' mạnh nhất rồi fitLine (Huber) qua các điểm đó.
-    4 đường thẳng cắt nhau cho 4 góc mới. Nếu kết quả đáng ngờ thì giữ tứ giác cũ.
-    """
+  
     q = order_points(quad)
     h, w = grad.h, grad.w
     D = D or max(3, int(min(h, w) * 0.025))
