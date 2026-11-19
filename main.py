@@ -10,13 +10,12 @@ from scanner.warp import four_point_transform, auto_rotate
 from scanner.enhance import enhance_scanned
 from scanner.manual import select_corners
 
-# In tiếng Việt không bị lỗi UnicodeEncodeError trên console Windows (cp1252)
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
     pass
 
-OUTPUT_DIR = Path(__file__).resolve().parent / "output"   # luôn lưu cạnh main.py, chạy từ đâu cũng được
+OUTPUT_DIR = Path(__file__).resolve().parent / "output"  
 
 
 def show(title, image, max_height=800):
@@ -29,11 +28,6 @@ def show(title, image, max_height=800):
 
 
 def process_image(image, mode="bw", debug=False, manual=False):
-    """
-    Xử lý một ảnh (mảng numpy) — dùng chung cho ảnh tĩnh và camera.
-    Trả về ảnh đã quét, hoặc None nếu không tìm được tài liệu.
-    manual=True: khi tự động thất bại, cho người dùng click 4 góc.
-    """
     # Phát hiện trên ẢNH GỐC: CLAHE (enhance_input) cân bằng sáng cục bộ nên làm
     # giảm chênh lệch giấy/nền ở các vùng lớn -> mép giấy mờ đi, detect kém hơn.
     contour = detect_with_strategy(image)
@@ -91,8 +85,7 @@ def open_camera(source):
             cap.release()
         else:
             return None
-        # Xin độ phân giải cao nhất có thể (driver tự hạ về mức camera hỗ trợ).
-        # Độ phân giải thấp là nguyên nhân chính khiến chữ trong ảnh scan bị nhòe.
+        # Lấy độ phân giải cao nhất có thể (driver tự hạ về mức camera hỗ trợ).
         cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))   # MJPG mới cho 1080p mượt qua USB
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
@@ -104,10 +97,8 @@ def open_camera(source):
     w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     print(f"Độ phân giải camera: {w}x{h}")
     if min(w, h) < 720:
-        print("  ! Độ phân giải thấp -> chữ sẽ mờ. Với DroidCam/IP Webcam hãy chọn 720p/1080p "
-              "trong app, và đưa tài liệu chiếm gần hết khung hình.")
+        print("  ! low resolution -> blurry text. please choose 720p/1080p ")
     return cap
-
 
 ROTATIONS = [None, cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_180, cv2.ROTATE_90_COUNTERCLOCKWISE]
 
@@ -128,23 +119,13 @@ def save_scan(result, count):
 
 
 def run_webcam(mode="bw", source=0):
-    """
-    source = 0, 1, ...    -> webcam laptop / DroidCam dạng webcam ảo (thường là 1)
-    source = "http://..." -> camera điện thoại qua mạng
-                             DroidCam:  http://<ip>:4747/video
-                             IP Webcam: http://<ip>:8080/video
 
-    Viền xanh hiện trực tiếp khi thấy tài liệu. Tài liệu đứng yên ~1 giây
-    thì TỰ CHỤP. Phím (cửa sổ camera phải đang được focus):
-      SPACE chụp ngay (không thấy viền -> chọn 4 góc bằng chuột) |
-      M chọn 4 góc bằng chuột | A bật/tắt tự chụp | R xoay ảnh vừa chụp thêm 90° (nếu tự xoay sai) | Q/Esc thoát.
-    """
     cap = open_camera(source)
     if cap is None:
         print(f"Không mở được camera: {source}")
-        print("  - DroidCam dạng webcam ảo: thử -s 1 hoặc -s 2")
-        print("  - DroidCam qua Wi-Fi: -s http://<ip điện thoại>:4747/video "
-              "(đóng app DroidCam Client trên PC trước, mỗi lúc chỉ 1 chương trình dùng được)")
+        print("  - DroidCam with virtual webcam: try -s 1 or -s 2")
+        print("  - DroidCam via Wi-Fi: -s http://<ip điện thoại>:4747/video "
+              "(Please close app DroidCam Client window, only one window can use)")
         return
 
     OUTPUT_DIR.mkdir(exist_ok=True)
@@ -252,13 +233,12 @@ def run_webcam(mode="bw", source=0):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("-i", "--image", help="Đường dẫn ảnh tĩnh")
+    ap.add_argument("-i", "--image", help="still image link")
     ap.add_argument("-m", "--mode", default="bw",
                     choices=["color", "grayscale", "bw"])
     ap.add_argument("-d", "--debug", action="store_true")
     ap.add_argument("-s", "--source", default="0",
-                    help="0 = webcam laptop, hoặc URL camera điện thoại, "
-                         "vd DroidCam http://192.168.1.5:4747/video, IP Webcam http://192.168.1.5:8080/video")
+                    help="0 = webcam laptop, or URL phone camera, ")
     args = ap.parse_args()
 
     if args.image:
