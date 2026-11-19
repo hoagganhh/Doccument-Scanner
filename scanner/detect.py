@@ -7,11 +7,6 @@ OUTSIDE_TOL = 0.12         # góc giấy được phép nằm ngoài khung ảnh
 
 
 def order_points(pts):
-    """
-    Sắp 4 điểm theo thứ tự TL, TR, BR, BL.
-    Sắp theo góc quanh tâm (ổn định cả khi tài liệu xoay ~45°),
-    rồi xoay vòng để điểm có x+y nhỏ nhất (TL) đứng đầu.
-    """
     pts = np.asarray(pts, dtype=np.float32).reshape(4, 2)
     center = pts.mean(axis=0)
     angles = np.arctan2(pts[:, 1] - center[1], pts[:, 0] - center[0])
@@ -36,7 +31,6 @@ def _remove_text(gray):
 
 
 def _auto_canny(img, sigma=0.5):
-    """Canny với ngưỡng tự động theo độ tương phản của ảnh (không cố định 50/150)."""
     gx = cv2.Sobel(img, cv2.CV_32F, 1, 0, ksize=3)
     gy = cv2.Sobel(img, cv2.CV_32F, 0, 1, ksize=3)
     mag = cv2.magnitude(gx, gy)
@@ -56,7 +50,6 @@ def _edge_maps(gray, paper):
 
 
 def _brightness_maps(paper):
-    """Tách vùng giấy theo độ sáng: Otsu 1 tầng (giấy vs nền tối) + 2 tầng (giấy vs bàn sáng)."""
     maps = []
     _, m1 = cv2.threshold(paper, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     maps.append(m1)
