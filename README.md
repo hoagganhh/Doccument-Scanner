@@ -1,16 +1,15 @@
-# Doc Scanner — Quét tài liệu bằng OpenCV
+# Doc Scanner 
 
-Chương trình nhận ảnh chụp (hoặc luồng camera) có chứa một tờ giấy, tự tìm 4 góc tài liệu,
-nắn phối cảnh về hình chữ nhật thẳng rồi làm sạch ảnh giống bản scan (màu / xám / đen-trắng).
+The program accepts an image (or a live camera feed) containing a document, automatically detects the document's four corners, performs a perspective correction to transform it into a straight rectangle, and enhances the image to resemble a scan (in color, grayscale, or black and white).
 
 ---
 
-## 1. Cài đặt môi trường
+## 1. Environment setup
 
-Môi trường ảo `cv_env` nằm ở thư mục cha (`Assignment/cv_env`).
+The virtual environment `cv_env` is located in the parent directory (`Assignment/cv_env`).
 
 ```powershell
-# Từ thư mục Assignment
+# from folder Assignment
 .\cv_env\Scripts\Activate      
 # hoặc: cv_env\Scripts\activate.bat   (cmd)
 # hoặc: source cv_env/Scripts/activate (Git Bash)
@@ -18,7 +17,7 @@ Môi trường ảo `cv_env` nằm ở thư mục cha (`Assignment/cv_env`).
 cd doc_scanner
 ```
 
-Nếu tạo môi trường mới:
+make new environment:
 
 ```powershell
 python -m venv cv_env
@@ -27,69 +26,68 @@ pip install opencv-python numpy
 pip install img2pdf pillow          # chỉ cần nếu dùng export/save.py để xuất PDF
 ```
 
-Thư viện bắt buộc: **opencv-python**, **numpy**. (Trong `cv_env` còn có imutils, scikit-image,
-scipy, pillow, reportlab… nhưng mã hiện tại không dùng tới.)
+Library: **opencv-python**, **numpy**. (In `cv_env` has imutils, scikit-image,
+scipy, pillow, reportlab… but this code is not using.)
 
 ---
 
-## 2. Các lệnh chạy
+## 2. Commands run
 
-> Chạy các lệnh dưới đây trong thư mục `doc_scanner/`.
-> Kết quả luôn được lưu vào `doc_scanner/output/` (dù chạy từ thư mục nào).
+> Run these command in folder `doc_scanner/`.
+> Result always save in `doc_scanner/output/` (although run from any folder).
 
-### 2.1. Quét ảnh tĩnh
+### 2.1. First mode: Scan still images
 
 ```powershell
-python main.py -i test_images/test1.jpg                 # mặc định chế độ đen-trắng (bw)
-python main.py -i test_images/test1.jpg -m color        # giữ màu, làm nét nhẹ
-python main.py -i test_images/test1.jpg -m grayscale    # ảnh xám, làm phẳng nền
-python main.py -i test_images/test1.jpg -d              # debug: hiện viền tài liệu tìm được
+python main.py -i test_images/<tên file ảnh>.jpg                  # mặc định chế độ đen-trắng (bw)
+python main.py -i test_images/<tên file ảnh>.jpg -m color         # giữ màu, làm nét nhẹ
+python main.py -i test_images/<tên file ảnh>.jpg -m grayscale     # ảnh xám, làm phẳng nền
+python main.py -i test_images/<tên file ảnh>.jpg -d               # debug: hiện viền tài liệu tìm được
 ```
 
-- Kết quả: `output/<tên_ảnh>_scan.png`, đồng thời hiện cửa sổ `Result` (bấm phím bất kỳ để đóng).
-- Nếu không tự tìm được viền, chương trình mở cửa sổ cho **click 4 góc bằng chuột**
+- Result: `output/<tên_ảnh>_scan.png`.
+- if can not automatical detect, program will open window for mannual click **click the 4 corners of paper with the mouse**
   (xem mục 2.3).
 
-### 2.2. Quét bằng camera (webcam / điện thoại)
+### 2.2. Scan using camera (webcam / phone)
 
 ```powershell
 python main.py                                          # webcam laptop (source 0)
 python main.py -s 1                                     # webcam thứ 2 / DroidCam dạng webcam ảo
-python main.py -s http://<ip điện thoại>:4747/video         # DroidCam qua Wi-Fi
+python main.py -s http://<ip điện thoại>:4747/video         # DroidCam qua Wi-Fi (dùng cái này) 
 python main.py -s http://<ip điện thoại>:8080/video         # app IP Webcam (Android)
 python main.py -s 1 -m grayscale                        # kết hợp với chế độ màu
 ```
 
-Hoạt động:
-- Viền **xanh lá** hiện trực tiếp khi phát hiện tài liệu; thanh tiến trình đầy dần khi giữ yên.
-- Giữ tài liệu **đứng yên ~1 giây** (12 frame) → **tự chụp**, lưu `output/scan_ABC.png`
-  (đánh số tiếp nối, không ghi đè lần chạy trước).
-- Sau khi chụp, viền chuyển **cam** — cần đổi tờ khác / di chuyển nhiều / lấy giấy ra
-  thì mới tự chụp lại.
+Operation:
+- A **green** border appears as soon as a document is detected; a progress bar fills up while the document is held steady.
+- Hold the document **still for ~1 second** (12 frames) → it will **automatically capture** and save the image as `output/scan_ABC.png`
+(files are numbered sequentially; existing files from previous runs are not overwritten).
+- After a capture, the border turns **orange**—you must either swap in a new document, move the current one significantly, or remove it entirely before the system will trigger another automatic capture.
 
-Phím tắt (cửa sổ camera phải đang được focus):
+Keyboard shortcuts (the camera window must be in focus):
 
-| Phím | Chức năng |
-|------|-----------|
+| Key     |  Functions |
+|---------|------------|
 | `SPACE` | Chụp ngay (nếu không thấy viền → chuyển sang chọn 4 góc bằng chuột) |
-| `M` | Chọn 4 góc bằng chuột trên frame hiện tại |
-| `A` | Bật / tắt tự chụp |
-| `R` | Xoay kết quả 180° (khi đặt giấy ngược) |
-| `Q` / `Esc` | Thoát |
+|   `M`   | Chọn 4 góc bằng chuột trên frame hiện tại |
+|   `A`   | Bật / tắt tự chụp |
+|   `R`   | Xoay kết quả 180° (khi đặt giấy ngược) |
+| `Q` / `Esc`| Thoát |
 
-Mở camera thất bại? Thử `-s 1` hoặc `-s 2`; với DroidCam qua Wi-Fi hãy đóng app DroidCam Client
-trên PC trước (mỗi lúc chỉ một chương trình dùng được camera).
+if open cammera fail? Try `-s 1` or `-s 2`; with DroidCam via Wi-Fi close app DroidCam Client
+(Only one program can use the camera at a time).
 
-### 2.3. Chọn góc thủ công (cửa sổ "Click 4 goc tai lieu")
+### 2.3. Select document corners manually ("Click 4 document corners")
 
-| Thao tác | Chức năng |
+| Operation | Functions |
 |----------|-----------|
 | Click chuột trái | Đặt góc (tối đa 4, thứ tự click không quan trọng) |
 | `Enter` | Xác nhận (khi đủ 4 điểm) |
 | `R` | Xóa và chọn lại |
 | `Esc` | Hủy |
 
-### 2.4. Kiểm thử bằng ảnh tổng hợp
+### 2.4. Testing using synthetic images
 
 ```powershell
 python Synth_test.py
@@ -99,9 +97,9 @@ Sinh 4 ảnh giả lập (`test_images/synth_*.jpg`: nền tối nghiêng, xoay 
 phối cảnh mạnh) với 4 góc đã biết, chạy bộ phát hiện và in **sai số góc trung bình (px)**
 cho từng trường hợp. Phải chạy từ trong `doc_scanner/` vì script ghi vào đường dẫn tương đối.
 
-### 2.5. Tham số dòng lệnh của `main.py`
+### 2.5. Command-line parameters of `main.py`
 
-| Tham số | Mặc định | Ý nghĩa |
+| Parameters | default | meanings |
 |---------|----------|---------|
 | `-i, --image` | — | Đường dẫn ảnh tĩnh. Không truyền → chạy chế độ camera |
 | `-m, --mode` | `bw` | `color` / `grayscale` / `bw` |
@@ -110,7 +108,7 @@ cho từng trường hợp. Phải chạy từ trong `doc_scanner/` vì script g
 
 ---
 
-## 3. Cấu trúc thư mục
+## 3. Folder structure
 
 ```
 doc_scanner/
@@ -129,7 +127,7 @@ doc_scanner/
 
 ---
 
-## 4. Luồng xử lý tổng thể
+## 4. Overall processing flow
 
 ```
 Ảnh / frame camera
@@ -149,59 +147,62 @@ output/*.png
 
 ---
 
-## 5. Chức năng và cơ chế từng file
+## 5. Function and mechanism of each file
 
-### 5.1. `main.py` — điểm vào chương trình
+### 5.1. `main.py` 
 
-- **Cấu hình console** UTF-8 để in tiếng Việt không lỗi trên Windows.
-- `OUTPUT_DIR` — luôn là `doc_scanner/output`, tính theo vị trí file `main.py`.
-- `show()` — hiển thị ảnh, tự thu nhỏ nếu cao hơn 800px.
-- `process_image(image, mode, debug, manual)` — pipeline chung: detect → (nếu thất bại và
-  `manual=True` thì chọn góc tay) → (debug: vẽ viền) → warp → enhance.
-  Phát hiện trên **ảnh gốc**, không qua CLAHE, vì CLAHE làm mờ chênh lệch giấy/nền.
-- `run_on_image(path, …)` — đọc ảnh rồi gọi `process_image` với chọn góc tay bật.
-- **Chế độ camera:**
-  - `open_camera(source)` — webcam số thử lần lượt backend DirectShow → MSMF → mặc định,
-    xin độ phân giải 1280×720; URL thì mở trực tiếp. Đặt buffer = 1 để giảm trễ.
-  - `detect_live(frame)` — thu nhỏ frame về rộng 640px để detect cho mượt, rồi phóng tọa độ
-    về frame gốc.
-  - `run_webcam(mode, source)` — vòng lặp chính:
-    - **Theo dõi:** làm mượt tọa độ góc giữa các frame (`SMOOTH = 0.5`); detect trượt
-      ≤ 6 frame (`HOLD_FRAMES`) vẫn giữ viền cũ; mất > 15 frame coi như đã lấy giấy ra.
-    - **Phát hiện đứng yên:** góc xê dịch < 2% đường chéo (`STABLE_TOL`) trong
-      12 frame liên tiếp (`STABLE_FRAMES`) → tự chụp.
-    - **Chống chụp lặp:** sau khi chụp, chỉ chụp lại khi viền dịch > 10% hoặc giấy biến mất.
-    - **Chụp:** đóng băng frame hiện tại, warp + enhance ở **độ phân giải gốc**
-      (`scan_with_corners`), lưu `scan_XXX.png` (`save_scan`).
-    - **Giao diện:** viền xanh/cam, thanh tiến trình, dòng trạng thái, chữ "DA LUU!"
-      (putText của OpenCV không hỗ trợ chữ có dấu).
-  - Không đọc được frame > 30 lần liên tiếp → báo mất tín hiệu và thoát.
+- **Console configuration:** Set to UTF-8 to ensure Vietnamese characters display correctly on Windows.
+- `OUTPUT_DIR`: Always set to `doc_scanner/output`, relative to the location of the `main.py` file.
+- `show()`: Displays an image; automatically scales it down if its height exceeds 800px.
+- `process_image(image, mode, debug, manual)`: The core pipeline—detection → (if detection fails and `manual=True`,
+  allow manual corner selection) → (debug mode: draw detected contours) → perspective warp → image enhancement.
+  Detection is performed on the **original image** (bypassing CLAHE), as CLAHE tends to diminish the contrast
+  between the document and the background.
+- `run_on_image(path, …)`: Loads an image and invokes `process_image` with manual corner selection enabled.
 
-### 5.2. `scanner/detect.py` — phát hiện 4 góc tài liệu (cốt lõi)
+- **Camera mode:**
+- `open_camera(source)`: For webcams, it attempts to initialize using backends in the order:
+  DirectShow → MSMF → default, requesting a resolution of 1280×720. For URLs, it opens the stream directly.
+  The buffer is set to 1 to minimize latency. 
+- `detect_live(frame)`: Scales the frame down to a width of 640px for smoother detection,
+  then maps the coordinates back to the original frame dimensions. 
+- `run_webcam(mode, source)`: The main loop:
 
-Hàm chính `detect_document(image)` trả về 4 góc `float32 (4×2)` theo thứ tự TL, TR, BR, BL
-trên ảnh gốc, hoặc `None`. `detect_with_strategy(image)` bọc lại, trả về `int32 (4×1×2)`
-để dùng trực tiếp với `cv2.drawContours`.
+- **Tracking:** Smooths corner coordinates across frames (`SMOOTH = 0.5`). 
+  If detection fails for up to 6 frames (`HOLD_FRAMES`), the previous contour is retained;
+  if it remains undetected for more than 15 frames, the document is considered removed. 
 
-Các bước:
+- **Static detection:** If corner movement is less than 2% of the diagonal length (`STABLE_TOL`)
+  over 12 consecutive frames (`STABLE_FRAMES`), the system triggers an automatic capture. 
 
-1. **Thu nhỏ & xóa chữ** — resize về cao 500px (`WORK_HEIGHT`), chuyển xám,
-   `_remove_text()` dùng *morphological closing* kernel lớn (~6% cạnh ảnh) để lấp nét chữ
-   → chỉ còn các mảng lớn (giấy, bàn, nền).
-2. **Sinh ứng viên tứ giác** bằng 2 cách bổ trợ:
-   - **Contour** (`_contour_candidates`): từ nhiều bản đồ nhị phân — Canny 2 bộ ngưỡng cố định,
-     Canny ngưỡng tự động (`_auto_canny`, theo phân vị 97% độ lớn gradient), và tách độ sáng
-     bằng Otsu 1 tầng (giấy vs nền tối) + 2 tầng (giấy vs bàn sáng). Mỗi contour lớn được
-     xấp xỉ về đúng 4 đỉnh bằng `approxPolyDP` với epsilon tăng dần (`_quad_from_contour`).
-   - **Đường thẳng Hough** (`_line_candidates`): lấy tối đa 14 đường mạnh nhất, loại đường
-     trùng; ghép 2 cặp đường gần song song (lệch nhau > 45°) thành tứ giác. Hữu ích khi mép
-     giấy dính với vật khác nên không tạo contour khép kín. Cho phép góc nằm ngoài khung
-     tối đa 12% (`OUTSIDE_TOL`) — trường hợp tờ giấy bị cắt mép.
-3. **Lọc sơ bộ** (`_plausible`): diện tích 10–99% ảnh, lồi, góc trong 35–145°,
-   độ hỗ trợ mép trung bình ≥ 0.3.
-4. **Tinh chỉnh** (`refine_quad`): với mỗi cạnh, dò dọc pháp tuyến tìm điểm có gradient
-   "trong sáng → ngoài tối" mạnh nhất, `fitLine` (Huber) qua các điểm đó, giao 4 đường thẳng
-   ra 4 góc mới. Kết quả đáng ngờ (góc lệch quá xa, không lồi) → giữ tứ giác cũ.
+- **Duplicate capture prevention:** After a capture, the system will only trigger another capture
+  if the contour shifts by more than 10% or if the document is removed from the frame.
+
+- **Capture:** Freeze the current frame, apply warping and enhancement at the **original resolution**
+(`scan_with_corners`), and save as `scan_XXX.png` (`save_scan`). 
+
+- **Interface:** Green/orange borders, progress bar, status line, and the text "DA LUU!" 
+(OpenCV’s `putText` does not support characters with diacritics). 
+- If a frame cannot be read for more than 30 consecutive attempts → report a loss of signal and exit.
+
+### 5.2. `scanner/detect.py` — detect the 4 corners of a document (core)
+
+The main function `detect_document(image)` returns 4 corners as `float32 (4×2)`— in the order of top-left (TL), top-right (TR), 
+bottom-right (BR), and bottom-left (BL) — relative to the original image, or `None`. 
+The `detect_with_strategy(image)` function acts as a wrapper, returning the coordinates as 
+`int32 (4×1×2)` so they can be used directly with `cv2.drawContours`.
+
+Steps:
+
+1. **Resizing & text removal* — resize to a height of 500px (`WORK_HEIGHT`) and convert to grayscale;
+`_remove_text()` employs *morphological closing* with a large kernel (~6% of the image dimension) to fill in the text strokes,
+→ leaving only large, contiguous regions (such as paper, a tabletop, or the background).
+2. **Generating quadrilateral candidates** via two complementary methods:
+- **Contours** (`_contour_candidates`): derived from various binary maps—including Canny edge detection with two fixed threshold sets, an automated Canny approach (`_auto_canny`, based on the 97th percentile of gradient magnitudes), and brightness-based segmentation using Otsu’s method (applied in one stage for paper against a dark background, and in two stages for paper against a light table). Each significant contour is approximated into a four-vertex polygon using `approxPolyDP`, with the epsilon parameter iteratively increased (`_quad_from_contour`). 
+- **Hough lines** (`_line_candidates`): extracting up to 14 of the most prominent lines and filtering out duplicates; pairs of nearly parallel lines (with an angular deviation > 45°) are combined to form quadrilaterals. This is particularly useful when the edge of the paper is adjacent to another object, preventing the formation of a closed contour. A tolerance of up to 12% (`OUTSIDE_TOL`) is permitted for vertices falling outside the frame—accounting for instances where the edges of the paper are cropped.
+3. **Preliminary filtering** (`_plausible`): area 10–99% of the image, convex, interior angles between 35° and 145°,
+and an average edge support value ≥ 0.3.
+4. **Refinement** (`refine_quad`): For each edge, search along the normal vector to locate the point with the strongest "bright-to-dark" gradient. Apply `fitLine` (using the Huber loss function) to these points, then determine the four new corners by finding the intersections of the four resulting lines. If the result appears questionable (e.g., corners are excessively skewed or the shape is non-convex), retain the original quadrilateral.
 5. **Chấm điểm** (`_score`), dùng cùng một thước đo cho mọi ứng viên:
    - Ràng buộc hình học chặt: diện tích 12–98%, lồi, góc trong 45–135°, cạnh ngắn nhất ≥ 15%.
    - **Độ hỗ trợ mép** (`_Grad.side_support`): lấy 48 điểm dọc mỗi cạnh, kiểm tra gradient
