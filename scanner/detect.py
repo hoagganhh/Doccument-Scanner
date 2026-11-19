@@ -23,7 +23,6 @@ def compute_output_size(rect):
 
 
 def _remove_text(gray):
-    """Closing trên ảnh xám: lấp nét chữ/đường kẻ đen bằng màu giấy xung quanh."""
     h, w = gray.shape
     ksize = max(15, int(min(h, w) * 0.06)) | 1
     k = cv2.getStructuringElement(cv2.MORPH_RECT, (ksize, ksize))
@@ -86,7 +85,6 @@ def _contour_candidates(gray, paper):
 
 
 def _hough_lines(edges, max_lines=14):
-    """Lấy các đường thẳng mạnh nhất (rho, theta), bỏ các đường gần trùng nhau."""
     h, w = edges.shape
     thr = int(min(h, w) * 0.15)
     lines = cv2.HoughLines(edges, 1, np.pi / 180, thr)
@@ -241,11 +239,6 @@ def _inside(inner, outer, margin):
 
 
 def _pick(valid, shape):
-    """
-    Chọn ứng viên tốt nhất (điểm cao nhất). Nếu có tứ giác khác nằm gọn BÊN TRONG nó,
-    nhỏ hơn rõ rệt và có mép rõ không kém (tờ giấy đặt trên tấm lót chuột / bìa hồ sơ),
-    thì lấy tứ giác bên trong.
-    """
     margin = 0.015 * np.hypot(*shape)
     valid = sorted(valid, key=lambda v: v[0], reverse=True)
     best = valid[0]
@@ -322,7 +315,7 @@ def refine_quad(quad, grad, D=None):
 def detect_document(image, return_debug=False):
     """
     Trả về 4 góc (float32, shape 4x2, thứ tự TL TR BR BL) trên ẢNH GỐC,
-    hoặc None nếu không tìm được tứ giác đáng tin.
+    hoặc None nếu không tìm được.
     """
     H, W = image.shape[:2]
     scale = WORK_HEIGHT / H
