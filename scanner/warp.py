@@ -3,9 +3,6 @@ import cv2
 import numpy as np
 from .detect import order_points, compute_output_size
 
-# Chiều dài cạnh dài tối thiểu của ảnh scan. Camera 720p chỉ cho tài liệu cao
-# ~500px -> chữ chỉ vài pixel, nhị phân hóa xong là vỡ nét. Phóng to bằng
-# INTER_CUBIC NGAY TRONG warpPerspective (1 lần nội suy) trước khi enhance.
 MIN_LONG_SIDE = 1800
 
 
@@ -39,7 +36,6 @@ def crop_border(img, frac=0.015):
     return img[dy:h - dy, dx:w - dx]
 
 
-# ─────────────────────── Đoán hướng chữ ───────────────────────
 def _ink_mask(img):
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
     h, w = gray.shape
@@ -78,18 +74,12 @@ def _upright_score(ink):
 
 
 def _line_score(ink):
-    """Dòng chữ chạy theo chiều ngang -> profile theo hàng dao động mạnh (dòng/khe xen kẽ)."""
     prof = ink.sum(axis=1).astype(np.float32)
     return prof.std() / (prof.mean() + 1e-6)
 
 
 def auto_rotate(img):
-    """
-    Xoay ảnh scan cho chữ đứng thẳng (0/90/180/270°).
-    1) Dòng chữ đang chạy dọc (giấy đặt ngang so với camera) -> xoay 90°.
-       Không đoán được (ảnh ít chữ) -> ưu tiên khổ dọc.
-    2) Chọn chiều xoay / lật 180° theo _upright_score.
-    """
+
     ink = _ink_mask(img)
     rows, cols = _line_score(ink), _line_score(ink.T)
     if cols > 1.2 * rows:
