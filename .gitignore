@@ -1,3 +1,13 @@
 __pycache__
 output
 test_images
+
+# AR module: input images, recorded clips and run outputs are not committed
+ar_data/
+*.mp4
+*.avi
+*.csv
+# photos dropped into the repo root for quick tests
+/*.jpg
+/*.jpeg
+/*.png

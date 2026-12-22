@@ -1,10 +1,57 @@
-# Doc Scanner 
+# Document Scanner & AR Image Replacement on Flat Surfaces
 
-The program accepts an image (or a live camera feed) containing a document, automatically detects the document's four corners, performs a perspective correction to transform it into a straight rectangle, and enhances the image to resemble a scan (in color, grayscale, or black and white).
+Course project (CO3057, Digital Image Processing and Computer Vision). One code base, two parts that share one homography model:
+
+| Part | Author | What it does | Entry points |
+|---|---|---|---|
+| **A. Document Scanner** | Person 1 | detects the 4 corners of a document, removes the perspective and enhances it like a scan | `main.py`, `scanner/`, `export/` |
+| **B. AR Image Replacement** | Person 2 | recognises a known planar surface (book cover, poster) in video, tracks it and replaces its image, keeping the hand in front | `ar/`, `ar_main.py`, `tools/` |
+| Shared | both | menu that runs either part, or uses a fresh scan as the replacement | `app.py` |
 
 ---
 
-## 1. Environment setup
+## 1. Quick start
+
+```powershell
+python -m venv cv_env
+.\cv_env\Scripts\Activate.ps1
+pip install -r requirements.txt        # opencv-python>=4.8, numpy>=1.24
+pip install img2pdf pillow             # optional: only for export/save.py (PDF)
+
+python app.py                          # menu: 1) Scan  2) AR  3) AR with the latest scan as replacement
+python app.py scan -s 0 -m color       # scan directly
+python app.py ar   -r ar_data/<reference>.png -p scan --occlusion skin     # AR needs your own reference image
+```
+
+In the menu, options 2 and 3 ask for the path of the reference image (and of the replacement image for option 2). `app.py` option `--occlusion` takes `off`, `diff`, `skin` or `both`; `-p scan` uses the newest `output/scan_*.png` as the replacement image (task 4.2).
+
+## 2. Folder structure
+
+```
+Doccument-Scanner/
+├── app.py                  # Menu: Scan / AR / AR with scan                  [shared]
+├── main.py                 # Scanner: CLI, still images, camera loop         [Part A]
+├── Synth_test.py           # Scanner: synthetic test of the corner detector  [Part A]
+├── scanner/  detect.py warp.py enhance.py manual.py                          [Part A]
+├── export/   save.py                                                         [Part A]
+├── ar_data/                # your AR inputs: reference / replacement images, recorded clips (git-ignored, like test_images/)
+├── ar_main.py              # AR: CLI "image" and "live"                      [Part B]
+├── ar/       features.py matcher.py overlay.py occlusion.py tracker.py
+│             realtime.py utils.py                                            [Part B]
+├── tools/    make_synthetic_ar_video.py  benchmark.py  record_raw.py  check_video_writer.py
+├── test_images/            # test images of the scanner
+├── output/                 # results of both parts (scan_*.png, ar_result.png)
+├── requirements.txt
+└── README.md               # this file
+```
+
+---
+
+# Part A. Document Scanner (Person 1)
+
+The program accepts an image (or a live camera feed) containing a document, automatically detects the document's four corners, performs a perspective correction to transform it into a straight rectangle, and enhances the image to resemble a scan (in color, grayscale, or black and white).
+
+### A1. Environment setup (scanner only; see section 2 for the shared setup)
 
 The virtual environment `cv_env` is located in the parent directory (`Assignment/cv_env`).
 
@@ -31,12 +78,12 @@ scipy, pillow, reportlab… but this code is not using.)
 
 ---
 
-## 2. Commands run
+### A2. Commands run
 
 > Run these command in folder `doc_scanner/`.
 > Result always save in `doc_scanner/output/` (although run from any folder).
 
-### 2.1. First mode: Scan still images
+#### A2.1. First mode: Scan still images
 
 ```powershell
 python main.py -i test_images/<tên file ảnh>.jpg                  # mặc định chế độ đen-trắng (bw)
@@ -49,7 +96,7 @@ python main.py -i test_images/<tên file ảnh>.jpg -d               # debug: hi
 - if can not automatical detect, program will open window for mannual click **click the 4 corners of paper with the mouse**
   (xem mục 2.3).
 
-### 2.2. Scan using camera (webcam / phone)
+#### A2.2. Scan using camera (webcam / phone)
 
 ```powershell
 python main.py                                          # webcam laptop (source 0)
@@ -78,7 +125,7 @@ Keyboard shortcuts (the camera window must be in focus):
 if open cammera fail? Try `-s 1` or `-s 2`; with DroidCam via Wi-Fi close app DroidCam Client
 (Only one program can use the camera at a time).
 
-### 2.3. Select document corners manually ("Click 4 document corners")
+#### A2.3. Select document corners manually ("Click 4 document corners")
 
 | Operation | Functions |
 |----------|-----------|
@@ -87,7 +134,7 @@ if open cammera fail? Try `-s 1` or `-s 2`; with DroidCam via Wi-Fi close app Dr
 | `R` | Xóa và chọn lại |
 | `Esc` | Hủy |
 
-### 2.4. Testing using synthetic images
+#### A2.4. Testing using synthetic images
 
 ```powershell
 python Synth_test.py
@@ -97,7 +144,7 @@ Sinh 4 ảnh giả lập (`test_images/synth_*.jpg`: nền tối nghiêng, xoay 
 phối cảnh mạnh) với 4 góc đã biết, chạy bộ phát hiện và in **sai số góc trung bình (px)**
 cho từng trường hợp. Phải chạy từ trong `doc_scanner/` vì script ghi vào đường dẫn tương đối.
 
-### 2.5. Command-line parameters of `main.py`
+#### A2.5. Command-line parameters of `main.py`
 
 | Parameters | default | meanings |
 |---------|----------|---------|
@@ -108,7 +155,7 @@ cho từng trường hợp. Phải chạy từ trong `doc_scanner/` vì script g
 
 ---
 
-## 3. Folder structure
+### A3. Folder structure (scanner files only; whole project: section 2)
 
 ```
 doc_scanner/
@@ -127,7 +174,7 @@ doc_scanner/
 
 ---
 
-## 4. Overall processing flow
+### A4. Overall processing flow
 
 ```
 Ảnh / frame camera
@@ -147,9 +194,9 @@ output/*.png
 
 ---
 
-## 5. Function and mechanism of each file
+### A5. Function and mechanism of each file
 
-### 5.1. `main.py` 
+#### A5.1. `main.py` 
 
 - **Console configuration:** Set to UTF-8 to ensure Vietnamese characters display correctly on Windows.
 - `OUTPUT_DIR`: Always set to `doc_scanner/output`, relative to the location of the `main.py` file.
@@ -185,7 +232,7 @@ output/*.png
 (OpenCV’s `putText` does not support characters with diacritics). 
 - If a frame cannot be read for more than 30 consecutive attempts → report a loss of signal and exit.
 
-### 5.2. `scanner/detect.py` — detect the 4 corners of a document (core)
+#### A5.2. `scanner/detect.py` — detect the 4 corners of a document (core)
 
 The main function `detect_document(image)` returns 4 corners as `float32 (4×2)`— in the order of top-left (TL), top-right (TR), 
 bottom-right (BR), and bottom-left (BL) — relative to the original image, or `None`. 
@@ -221,13 +268,13 @@ Hàm tiện ích dùng chung:
   tài liệu xoay ~45°), rồi xoay vòng để điểm có `x+y` nhỏ nhất đứng đầu.
 - `compute_output_size(rect)` — chiều rộng/cao ảnh đầu ra = cạnh dài nhất của mỗi cặp cạnh đối.
 
-### 5.3. `scanner/warp.py` — nắn phối cảnh
+#### A5.3. `scanner/warp.py` — nắn phối cảnh
 
 - `four_point_transform(image, pts)` — sắp góc, tính kích thước đích, dùng
   `getPerspectiveTransform` + `warpPerspective` biến tứ giác thành hình chữ nhật thẳng.
 - `crop_border(img, frac=0.015)` — cắt 1.5% mỗi cạnh để bỏ phần nền còn sót ở mép.
 
-### 5.4. `scanner/enhance.py` — hậu xử lý ảnh
+#### A5.4. `scanner/enhance.py` — hậu xử lý ảnh
 
 - `enhance_scanned(warped, mode)`:
   - **`color`** — giữ màu, làm nét bằng *unsharp mask* (`1.5·ảnh − 0.5·Gaussian`).
@@ -240,20 +287,20 @@ Hàm tiện ích dùng chung:
 - `enhance_input(image)` — CLAHE trên kênh L (LAB). Hiện **không dùng** trước bước detect
   nữa vì làm giảm chênh lệch giấy/nền.
 
-### 5.5. `scanner/manual.py` — chọn góc thủ công
+#### A5.5. `scanner/manual.py` — chọn góc thủ công
 
 - `select_corners(image)` — mở cửa sổ (ảnh thu nhỏ về cao ≤ 800px), click 4 điểm, vẽ điểm
   đánh số và đa giác nối. Trả về tọa độ đã đổi về ảnh gốc (`int32 4×1×2`) hoặc `None` nếu
   bấm `Esc`. Thứ tự click không quan trọng vì `warp` sẽ tự sắp lại.
 
-### 5.6. `export/save.py` — lưu kết quả (tiện ích phụ)
+#### A5.6. `export/save.py` — lưu kết quả (tiện ích phụ)
 
 - `save_png(image, out_dir, filename)` — tạo thư mục và lưu PNG.
 - `save_pdf(images, out_path)` — gộp nhiều ảnh scan thành một PDF bằng `img2pdf` + Pillow
   (báo cần `pip install img2pdf` nếu thiếu).
 - **Lưu ý:** module này hiện **chưa được `main.py` gọi**; `main.py` tự lưu PNG bằng `cv2.imwrite`.
 
-### 5.7. `Synth_test.py` — kiểm thử tổng hợp
+#### A5.7. `Synth_test.py` — kiểm thử tổng hợp
 
 - Tạo một "trang giấy" trắng 800×1100 có chữ và khung giả lập.
 - Với 4 kịch bản, warp trang giấy lên nền có vân nhiễu theo 4 góc biết trước, thêm bóng đổ
@@ -263,9 +310,104 @@ Hàm tiện ích dùng chung:
 
 ---
 
-## 6. Mẹo để quét tốt
+### A6. Mẹo để quét tốt
 
 - Đặt giấy trên nền **tương phản** (giấy trắng trên bàn tối là tốt nhất).
 - Để thấy đủ cả 4 góc; tránh tay che mép giấy.
 - Ánh sáng đều; bóng đổ nhẹ được xử lý nhưng bóng gắt có thể làm hỏng chế độ `bw`.
 - Ảnh khó tự phát hiện → dùng chọn góc thủ công (`M` khi chạy camera, hoặc tự hiện khi quét ảnh tĩnh).
+
+---
+
+# Part B. AR Image Replacement (Person 2)
+
+Replaces the image on a flat surface (poster, book cover) with another image in real time. The surface is recognised with SIFT/ORB features and RANSAC, followed by KLT tracking between detections, and the replacement is warped with the homography and blended with a feathered edge. An occlusion mask keeps the hand in front of the picture. Like Part A, it has no built-in input images: you provide the reference and replacement images (`-r`, `-p`). Put your own images and recorded clips in `ar_data/` (git-ignored, like `test_images/` of Part A); results go to `output/`. Part B does not modify any file of Part A.
+
+### B1. Files
+
+| File | Task | Role |
+|---|---|---|
+| `ar/features.py` | 3.2 | SIFT / ORB / AKAZE behind one interface |
+| `ar/matcher.py` | 3.3, 3.4 | matching, ratio test, RANSAC homography, validity checks of H |
+| `ar/overlay.py` | 3.4 | warp + feathered blend (`replace`, fast `Overlayer` for video) |
+| `ar/occlusion.py` | 3.5 | keeps occluders (hands): in-plane difference mask and skin mask |
+| `ar/tracker.py` | 3.6 | periodic detection + KLT optical flow + RANSAC + corner smoothing (`PlanarTracker`) |
+| `ar/realtime.py` | 3.6, 3.7 | camera/video loop, HUD, video and CSV logging |
+| `ar_main.py` | 4.2 | CLI `image` and `live` |
+| `app.py` | 4.1 | unified menu |
+| `tools/make_synthetic_ar_video.py` | 5.3 | synthetic video with ground truth |
+| `tools/benchmark.py` | 3.7, 5.3, 5.4 | replays a clip with SIFT/ORB under normal and dark light, writes a CSV |
+| `tools/record_raw.py` | — | records a raw webcam clip for repeatable experiments |
+| `tools/check_video_writer.py` | — | checks that OpenCV can write mp4/avi on this machine |
+
+### B2. Commands
+
+```powershell
+# one image
+python ar_main.py image -i frame.jpg -r ar_data/<reference>.png -p ar_data/<replacement>.png -d
+
+# webcam, with options
+python ar_main.py live -s 0 -r ar_data/<reference>.png -p ar_data/<replacement>.png --detector sift --occlusion skin
+python ar_main.py live -s 0 -r ar_data/<reference2>.png -p ar_data/<replacement>.png --detector sift
+
+# a video file, saved with a log
+python ar_main.py live -s ar_data/<clip>.mp4 -r ar_data/<reference>.png -p ar_data/<replacement>.png --detector sift --occlusion both --save output/run.mp4 --log output/run.csv --no-display
+
+# the newest scan of Part A as the replacement
+python ar_main.py live -r ar_data/<reference>.png -p scan
+
+# synthetic video with ground truth, and the benchmark
+python tools/make_synthetic_ar_video.py --ref ar_data/<reference>.png --out ar_data/synth --occlude
+python tools/benchmark.py --clip ar_data/<clip>.mp4 --ref ar_data/<reference>.png --rep ar_data/<replacement>.png --name Campus --out bench_v2.csv
+```
+
+| Option | default | meaning |
+|---|---|---|
+| `-r, --reference` | **required** | flat, sharp, frontal image of the surface to replace (your own photo) |
+| `-p, --replacement` | **required** | image to show, or `scan` for the newest `output/scan_*.png` |
+| `--detector` | `orb` | `orb`, `sift`, `akaze`. **`sift` is recommended** (see B4) |
+| `--fit` | `cover` | how the replacement is fitted: `cover`, `stretch`, `contain` |
+| `--occlusion` | `off` | `off`, `diff`, `skin`, `both` |
+| `-s, --source` | `0` | webcam index, video file or URL |
+| `--save`, `--log` | — | write the result video / a per-frame CSV log |
+| `--no-display`, `--max-frames`, `--loop` | — | headless run, frame limit, loop a file |
+
+Keys in the live window: `Q`/`Esc` quit, `O` occlusion on/off, `D` debug overlay on/off, `R` force a new detection, `S` save the current frame to `output/`, `SPACE` pause.
+
+### B3. Choosing a reference image
+
+- Use a frontal, sharp photo with a lot of texture. Plain text on a plain background gives few keypoints.
+- Avoid regular stripes. On the Campus cover, matches shifted by one stripe gave errors of 8–35 px with the full cover; cropping to the bottom 45% (logo and stripes) reduced them to 0.9–3.7 px. This is why the Campus reference used in the experiments is a crop.
+- Glossy covers produce glare, which removes keypoints in the bright area.
+
+### B4. Results (summary; details in the report)
+
+Synthetic video (960×540, 150 frames, known homography), mean corner error:
+
+| Configuration | Tracking | Mean error | Time per frame |
+|---|---|---|---|
+| SIFT + KLT | 100% | 2.4 px | 11 ms |
+| ORB + KLT | 100% | 3.5 px | 4 ms |
+| SIFT, detect every frame | 100% | 2.4 px | 129 ms |
+
+Most of the 2–3 px is the lag of the corner smoothing (`smooth=0.3`); with `smooth=0` the error is 0.75 px.
+
+Real clips (477 frames Campus, 488 frames ABC), percentage of frames with a measured H:
+
+| Setting | Campus | ABC | Dark light (simulated), with brightness normalisation |
+|---|---|---|---|
+| SIFT | 75% | 72% | 82% / 82% |
+| ORB 3000 keypoints, 960 px | 75% | 71% | 70% / 63% |
+| ORB default (1000 keypoints, 640 px) | 1% | 7% | 0% |
+
+Without brightness normalisation every detector gives 0% in the dark. The normalisation (percentile stretch) is the option `normalize=True` of `PlanarTracker`; it is used by `tools/benchmark.py` and is not a command-line flag. Speed of the live program: 40–59 fps on Campus (SIFT), 23 fps on ABC.
+
+Occlusion (synthetic occluder, mask IoU): `diff` 0.51, `skin` 0.70, `both` 0.56. On real frames with both hands on the cover, `skin` is the only mode that kept the hands in front of the picture; `diff` and `both` hid them. `both` was added because `diff` produced false blobs where the printed cover showed through. Recommended: `--occlusion skin` when hands are on the surface, `off` for the cleanest look.
+
+### B5. Known limits
+
+- A homography is exact only for a plane. Bent covers make the overlay ripple at strong tilt or rotation.
+- Local shadows or lighting changes can be treated as occluders by `diff`; an occluder with the colour of the surface is not found.
+- Skin detection uses fixed YCrCb thresholds and depends on lighting and skin tone.
+- The ORB default parameters are too small for real webcam clips; use `--detector sift` or increase the keypoints and processing width.
+- Evaluation covers only two surfaces and one recording of each; low light was simulated; there is no ground truth on real video.
