@@ -4,8 +4,8 @@ Course project (CO3057, Digital Image Processing and Computer Vision). One code 
 
 | Part | Author | What it does | Entry points |
 |---|---|---|---|
-| **A. Document Scanner** | Person 1 | detects the 4 corners of a document, removes the perspective and enhances it like a scan | `main.py`, `scanner/`, `export/` |
-| **B. AR Image Replacement** | Person 2 | recognises a known planar surface (book cover, poster) in video, tracks it and replaces its image, keeping the hand in front | `ar/`, `ar_main.py`, `tools/` |
+| **A. Document Scanner** | Hoàng Anh | detects the 4 corners of a document, removes the perspective and enhances it like a scan | `main.py`, `scanner/`, `export/` |
+| **B. AR Image Replacement** | Đăng Hào | recognises a known planar surface (book cover, poster) in video, tracks it and replaces its image, keeping the hand in front | `ar/`, `ar_main.py`, `tools/` |
 | Shared | both | menu that runs either part, or uses a fresh scan as the replacement | `app.py` |
 
 ---
@@ -47,63 +47,43 @@ Doccument-Scanner/
 
 ---
 
-# Part A. Document Scanner (Person 1)
+# Part A. Document Scanner (Hoàng Anh)
 
 The program accepts an image (or a live camera feed) containing a document, automatically detects the document's four corners, performs a perspective correction to transform it into a straight rectangle, and enhances the image to resemble a scan (in color, grayscale, or black and white).
 
-### A1. Environment setup (scanner only; see section 2 for the shared setup)
+### A1. Environment setup
 
-The virtual environment `cv_env` is located in the parent directory (`Assignment/cv_env`).
-
-```powershell
-# from folder Assignment
-.\cv_env\Scripts\Activate      
-# hoặc: cv_env\Scripts\activate.bat   (cmd)
-# hoặc: source cv_env/Scripts/activate (Git Bash)
-
-cd doc_scanner
-```
-
-make new environment:
-
-```powershell
-python -m venv cv_env
-.\cv_env\Scripts\Activate.ps1
-pip install opencv-python numpy
-pip install img2pdf pillow          # chỉ cần nếu dùng export/save.py để xuất PDF
-```
-
-Library: **opencv-python**, **numpy**. (In `cv_env` has imutils, scikit-image,
-scipy, pillow, reportlab… but this code is not using.)
+See section 1 for the shared setup (`pip install -r requirements.txt`). The scanner only needs
+**opencv-python** and **numpy**; `img2pdf` and `pillow` are needed only if you use `export/save.py` to write PDFs.
 
 ---
 
 ### A2. Commands run
 
-> Run these command in folder `doc_scanner/`.
-> Result always save in `doc_scanner/output/` (although run from any folder).
+> Run these commands from the repository root.
+> Results are always saved in `output/` (even if you run from another folder).
 
 #### A2.1. First mode: Scan still images
 
 ```powershell
-python main.py -i test_images/<tên file ảnh>.jpg                  # mặc định chế độ đen-trắng (bw)
-python main.py -i test_images/<tên file ảnh>.jpg -m color         # giữ màu, làm nét nhẹ
-python main.py -i test_images/<tên file ảnh>.jpg -m grayscale     # ảnh xám, làm phẳng nền
-python main.py -i test_images/<tên file ảnh>.jpg -d               # debug: hiện viền tài liệu tìm được
+python main.py -i test_images/<image-name>.jpg                  # default mode: black and white (bw)
+python main.py -i test_images/<image-name>.jpg -m color         # keep the colour, light sharpening
+python main.py -i test_images/<image-name>.jpg -m grayscale     # greyscale, flattened background
+python main.py -i test_images/<image-name>.jpg -d               # debug: show the detected document border
 ```
 
-- Result: `output/<tên_ảnh>_scan.png`.
-- if can not automatical detect, program will open window for mannual click **click the 4 corners of paper with the mouse**
-  (xem mục 2.3).
+- Result: `output/<image-name>_scan.png`.
+- If the document cannot be detected automatically, the program opens a window where you **click the 4 corners of the paper with the mouse**
+  (see section A2.3).
 
 #### A2.2. Scan using camera (webcam / phone)
 
 ```powershell
-python main.py                                          # webcam laptop (source 0)
-python main.py -s 1                                     # webcam thứ 2 / DroidCam dạng webcam ảo
-python main.py -s http://<ip điện thoại>:4747/video         # DroidCam qua Wi-Fi (dùng cái này) 
-python main.py -s http://<ip điện thoại>:8080/video         # app IP Webcam (Android)
-python main.py -s 1 -m grayscale                        # kết hợp với chế độ màu
+python main.py                                          # laptop webcam (source 0)
+python main.py -s 1                                     # second webcam / DroidCam as a virtual webcam
+python main.py -s http://<phone-ip>:4747/video          # DroidCam over Wi-Fi (recommended)
+python main.py -s http://<phone-ip>:8080/video          # IP Webcam app (Android)
+python main.py -s 1 -m grayscale                        # combine with a colour mode
 ```
 
 Operation:
@@ -114,25 +94,25 @@ Operation:
 
 Keyboard shortcuts (the camera window must be in focus):
 
-| Key     |  Functions |
+| Key     |  Function |
 |---------|------------|
-| `SPACE` | Chụp ngay (nếu không thấy viền → chuyển sang chọn 4 góc bằng chuột) |
-|   `M`   | Chọn 4 góc bằng chuột trên frame hiện tại |
-|   `A`   | Bật / tắt tự chụp |
-|   `R`   | Xoay kết quả 180° (khi đặt giấy ngược) |
-| `Q` / `Esc`| Thoát |
+| `SPACE` | Capture now (if no border is visible → switches to picking the 4 corners with the mouse) |
+|   `M`   | Pick the 4 corners with the mouse on the current frame |
+|   `A`   | Turn automatic capture on / off |
+|   `R`   | Rotate the result by 180° (when the paper is upside down) |
+| `Q` / `Esc`| Quit |
 
-if open cammera fail? Try `-s 1` or `-s 2`; with DroidCam via Wi-Fi close app DroidCam Client
-(Only one program can use the camera at a time).
+If the camera fails to open, try `-s 1` or `-s 2`; with DroidCam over Wi-Fi, close the DroidCam Client app
+(only one program can use the camera at a time).
 
 #### A2.3. Select document corners manually ("Click 4 document corners")
 
-| Operation | Functions |
+| Operation | Function |
 |----------|-----------|
-| Click chuột trái | Đặt góc (tối đa 4, thứ tự click không quan trọng) |
-| `Enter` | Xác nhận (khi đủ 4 điểm) |
-| `R` | Xóa và chọn lại |
-| `Esc` | Hủy |
+| Left mouse click | Place a corner (up to 4; the click order does not matter) |
+| `Enter` | Confirm (when 4 points are placed) |
+| `R` | Clear and select again |
+| `Esc` | Cancel |
 
 #### A2.4. Testing using synthetic images
 
@@ -140,36 +120,36 @@ if open cammera fail? Try `-s 1` or `-s 2`; with DroidCam via Wi-Fi close app Dr
 python Synth_test.py
 ```
 
-Sinh 4 ảnh giả lập (`test_images/synth_*.jpg`: nền tối nghiêng, xoay 40°, nền sáng,
-phối cảnh mạnh) với 4 góc đã biết, chạy bộ phát hiện và in **sai số góc trung bình (px)**
-cho từng trường hợp. Phải chạy từ trong `doc_scanner/` vì script ghi vào đường dẫn tương đối.
+Generates 4 synthetic images (`test_images/synth_*.jpg`: tilted dark background, 40° rotation, light background,
+strong perspective) with known corners, runs the detector and prints the **mean corner error (px)**
+for each case. Run it from the repository root because the script writes to relative paths.
 
 #### A2.5. Command-line parameters of `main.py`
 
-| Parameters | default | meanings |
+| Parameter | default | meaning |
 |---------|----------|---------|
-| `-i, --image` | — | Đường dẫn ảnh tĩnh. Không truyền → chạy chế độ camera |
+| `-i, --image` | — | Path of a still image. If omitted, the camera mode is started |
 | `-m, --mode` | `bw` | `color` / `grayscale` / `bw` |
-| `-d, --debug` | tắt | Hiện contour tìm được (chỉ ảnh tĩnh) |
-| `-s, --source` | `0` | Chỉ số webcam (`0`, `1`, …) hoặc URL luồng video |
+| `-d, --debug` | off | Shows the contour that was found (still images only) |
+| `-s, --source` | `0` | Webcam index (`0`, `1`, …) or the URL of a video stream |
 
 ---
 
 ### A3. Folder structure (scanner files only; whole project: section 2)
 
 ```
-doc_scanner/
-├── main.py            # Điểm vào: CLI, xử lý ảnh tĩnh, vòng lặp camera
-├── Synth_test.py      # Kiểm thử bộ phát hiện bằng ảnh tổng hợp
+Doccument-Scanner/
+├── main.py            # Entry point: CLI, still-image processing, camera loop
+├── Synth_test.py      # Tests the detector with synthetic images
 ├── scanner/
-│   ├── detect.py      # Phát hiện 4 góc tài liệu (phần cốt lõi)
-│   ├── warp.py        # Nắn phối cảnh 4 điểm + cắt viền
-│   ├── enhance.py     # Hậu xử lý: color / grayscale / bw
-│   └── manual.py      # Giao diện click chọn 4 góc bằng chuột
+│   ├── detect.py      # Detects the 4 document corners (core part)
+│   ├── warp.py        # 4-point perspective correction + border crop
+│   ├── enhance.py     # Post-processing: color / grayscale / bw
+│   └── manual.py      # Click-based manual selection of the 4 corners
 ├── export/
-│   └── save.py        # Tiện ích lưu PNG / gộp PDF (chưa được main.py gọi)
-├── test_images/       # Ảnh thử (test1-3.jpg, synth_*.jpg)
-└── output/            # Kết quả quét
+│   └── save.py        # PNG saving / PDF merging utilities (not yet called by main.py)
+├── test_images/       # Test images (test1-3.jpg, synth_*.jpg)
+└── output/            # Scan results
 ```
 
 ---
@@ -177,13 +157,13 @@ doc_scanner/
 ### A4. Overall processing flow
 
 ```
-Ảnh / frame camera
+Image / camera frame
       │
       ▼
-detect.detect_with_strategy()  ── không thấy ──►  manual.select_corners()  (click 4 góc)
-      │ 4 góc
+detect.detect_with_strategy()  ── not found ──►  manual.select_corners()  (click 4 corners)
+      │ 4 corners
       ▼
-warp.four_point_transform()     nắn phối cảnh → hình chữ nhật, cắt 1.5% viền
+warp.four_point_transform()     perspective correction → rectangle, crop 1.5% border
       │
       ▼
 enhance.enhance_scanned(mode)   color | grayscale | bw
@@ -199,7 +179,7 @@ output/*.png
 #### A5.1. `main.py` 
 
 - **Console configuration:** Set to UTF-8 to ensure Vietnamese characters display correctly on Windows.
-- `OUTPUT_DIR`: Always set to `doc_scanner/output`, relative to the location of the `main.py` file.
+- `OUTPUT_DIR`: Always set to `output/` in the repository root, relative to the location of the `main.py` file.
 - `show()`: Displays an image; automatically scales it down if its height exceeds 800px.
 - `process_image(image, mode, debug, manual)`: The core pipeline—detection → (if detection fails and `manual=True`,
   allow manual corner selection) → (debug mode: draw detected contours) → perspective warp → image enhancement.
@@ -229,7 +209,7 @@ output/*.png
 (`scan_with_corners`), and save as `scan_XXX.png` (`save_scan`). 
 
 - **Interface:** Green/orange borders, progress bar, status line, and the text "DA LUU!" 
-(OpenCV’s `putText` does not support characters with diacritics). 
+(OpenCV’s `putText` does not support characters with diacritics; the on-screen message is the Vietnamese word "DA LUU!", meaning "saved"). 
 - If a frame cannot be read for more than 30 consecutive attempts → report a loss of signal and exit.
 
 #### A5.2. `scanner/detect.py` — detect the 4 corners of a document (core)
@@ -250,76 +230,76 @@ Steps:
 3. **Preliminary filtering** (`_plausible`): area 10–99% of the image, convex, interior angles between 35° and 145°,
 and an average edge support value ≥ 0.3.
 4. **Refinement** (`refine_quad`): For each edge, search along the normal vector to locate the point with the strongest "bright-to-dark" gradient. Apply `fitLine` (using the Huber loss function) to these points, then determine the four new corners by finding the intersections of the four resulting lines. If the result appears questionable (e.g., corners are excessively skewed or the shape is non-convex), retain the original quadrilateral.
-5. **Chấm điểm** (`_score`), dùng cùng một thước đo cho mọi ứng viên:
-   - Ràng buộc hình học chặt: diện tích 12–98%, lồi, góc trong 45–135°, cạnh ngắn nhất ≥ 15%.
-   - **Độ hỗ trợ mép** (`_Grad.side_support`): lấy 48 điểm dọc mỗi cạnh, kiểm tra gradient
-     theo pháp tuyến hướng ra ngoài có phải mép "trong sáng – ngoài tối" không (1 điểm;
-     mép ngược cực tính như gáy sách = 0.5 điểm). Ngưỡng gradient thích nghi theo độ tương phản.
-   - Loại nếu có cạnh hỗ trợ < 0.25 hoặc trung bình < 0.55.
-   - Điểm = `diện_tích × (hỗ_trợ_trung_bình)³` → ưu tiên mép rõ hơn là vùng to.
-   - Khối chữ, khung bảng, mép bàn không thỏa điều kiện mép giấy nên bị loại.
-6. **Chọn** (`_pick`): lấy ứng viên điểm cao nhất; nếu có tứ giác **nằm gọn bên trong**,
-   nhỏ hơn rõ rệt (< 85%) và mép rõ không kém → chọn tứ giác bên trong (ví dụ tờ giấy đặt trên
-   tấm lót chuột / bìa hồ sơ). Lặp đến khi không còn tứ giác lồng nhau.
-7. Phóng tọa độ về ảnh gốc.
+5. **Scoring** (`_score`), using the same measure for every candidate:
+   - Strict geometric constraints: area 12–98%, convex, interior angles 45–135°, shortest side ≥ 15%.
+   - **Edge support** (`_Grad.side_support`): takes 48 points along each side and checks whether the outward
+     normal gradient is a "bright inside – dark outside" edge (1 point; an edge with reversed polarity,
+     such as a book spine, = 0.5 point). The gradient threshold adapts to the contrast.
+   - Rejected if any side has support < 0.25 or the average is < 0.55.
+   - Score = `area × (average_support)³` → a clear edge is preferred over a large region.
+   - Text blocks, table frames and table edges do not satisfy the paper-edge condition and are rejected.
+6. **Selection** (`_pick`): takes the highest-scoring candidate; if there is a quadrilateral **fully inside it**,
+   clearly smaller (< 85%) and with an equally clear edge, the inner one is chosen (for example a sheet of paper on
+   a mouse pad or a folder cover). Repeats until no nested quadrilateral remains.
+7. Scales the coordinates back to the original image.
 
-Hàm tiện ích dùng chung:
-- `order_points(pts)` — sắp 4 điểm TL, TR, BR, BL theo **góc quanh tâm** (ổn định cả khi
-  tài liệu xoay ~45°), rồi xoay vòng để điểm có `x+y` nhỏ nhất đứng đầu.
-- `compute_output_size(rect)` — chiều rộng/cao ảnh đầu ra = cạnh dài nhất của mỗi cặp cạnh đối.
+Shared helper functions:
+- `order_points(pts)` — orders the 4 points as TL, TR, BR, BL by their **angle around the centroid** (stable even
+  when the document is rotated by ~45°), then rotates the list so that the point with the smallest `x+y` comes first.
+- `compute_output_size(rect)` — output width/height = the longer side of each pair of opposite edges.
 
-#### A5.3. `scanner/warp.py` — nắn phối cảnh
+#### A5.3. `scanner/warp.py` — perspective correction
 
-- `four_point_transform(image, pts)` — sắp góc, tính kích thước đích, dùng
-  `getPerspectiveTransform` + `warpPerspective` biến tứ giác thành hình chữ nhật thẳng.
-- `crop_border(img, frac=0.015)` — cắt 1.5% mỗi cạnh để bỏ phần nền còn sót ở mép.
+- `four_point_transform(image, pts)` — orders the corners, computes the target size, and uses
+  `getPerspectiveTransform` + `warpPerspective` to turn the quadrilateral into an upright rectangle.
+- `crop_border(img, frac=0.015)` — crops 1.5% from each side to remove background left at the edges.
 
-#### A5.4. `scanner/enhance.py` — hậu xử lý ảnh
+#### A5.4. `scanner/enhance.py` — image enhancement
 
 - `enhance_scanned(warped, mode)`:
-  - **`color`** — giữ màu, làm nét bằng *unsharp mask* (`1.5·ảnh − 0.5·Gaussian`).
-  - **`grayscale`** — chuyển xám → làm phẳng nền → CLAHE tăng tương phản cục bộ.
-  - **`bw`** — chuyển xám → làm phẳng nền → *adaptive threshold* Gaussian (kích thước block
-    tỉ lệ theo ảnh) → xóa các chấm nhiễu < 4 pixel bằng connected components.
-- `_flatten_background(gray)` — ước lượng "màu giấy" tại mỗi điểm bằng closing kernel lớn
-  (xóa chữ) + median blur, rồi **chia ảnh cho nền** → giấy trắng đều, mất bóng đổ và ánh sáng
-  không đều.
-- `enhance_input(image)` — CLAHE trên kênh L (LAB). Hiện **không dùng** trước bước detect
-  nữa vì làm giảm chênh lệch giấy/nền.
+  - **`color`** — keeps the colour and sharpens with an *unsharp mask* (`1.5·image − 0.5·Gaussian`).
+  - **`grayscale`** — converts to grey → flattens the background → CLAHE for local contrast.
+  - **`bw`** — converts to grey → flattens the background → Gaussian *adaptive threshold* (block size
+    proportional to the image) → removes noise dots smaller than 4 pixels with connected components.
+- `_flatten_background(gray)` — estimates the "paper colour" at each pixel with a large closing kernel
+  (removes the text) + median blur, then **divides the image by the background** → evenly white paper,
+  with shadows and uneven lighting removed.
+- `enhance_input(image)` — CLAHE on the L channel (LAB). It is **no longer used** before detection
+  because it reduces the paper/background contrast.
 
-#### A5.5. `scanner/manual.py` — chọn góc thủ công
+#### A5.5. `scanner/manual.py` — manual corner selection
 
-- `select_corners(image)` — mở cửa sổ (ảnh thu nhỏ về cao ≤ 800px), click 4 điểm, vẽ điểm
-  đánh số và đa giác nối. Trả về tọa độ đã đổi về ảnh gốc (`int32 4×1×2`) hoặc `None` nếu
-  bấm `Esc`. Thứ tự click không quan trọng vì `warp` sẽ tự sắp lại.
+- `select_corners(image)` — opens a window (image scaled down to a height ≤ 800px), lets the user click 4 points, and draws
+  numbered points and the connecting polygon. Returns the coordinates mapped back to the original image (`int32 4×1×2`) or `None` if
+  `Esc` is pressed. The click order does not matter because `warp` re-orders the points.
 
-#### A5.6. `export/save.py` — lưu kết quả (tiện ích phụ)
+#### A5.6. `export/save.py` — saving results (auxiliary utility)
 
-- `save_png(image, out_dir, filename)` — tạo thư mục và lưu PNG.
-- `save_pdf(images, out_path)` — gộp nhiều ảnh scan thành một PDF bằng `img2pdf` + Pillow
-  (báo cần `pip install img2pdf` nếu thiếu).
-- **Lưu ý:** module này hiện **chưa được `main.py` gọi**; `main.py` tự lưu PNG bằng `cv2.imwrite`.
+- `save_png(image, out_dir, filename)` — creates the folder and saves a PNG.
+- `save_pdf(images, out_path)` — merges several scanned images into one PDF with `img2pdf` + Pillow
+  (asks you to run `pip install img2pdf` if it is missing).
+- **Note:** this module is **not called by `main.py` at the moment**; `main.py` saves PNGs itself with `cv2.imwrite`.
 
-#### A5.7. `Synth_test.py` — kiểm thử tổng hợp
+#### A5.7. `Synth_test.py` — synthetic test
 
-- Tạo một "trang giấy" trắng 800×1100 có chữ và khung giả lập.
-- Với 4 kịch bản, warp trang giấy lên nền có vân nhiễu theo 4 góc biết trước, thêm bóng đổ
-  ngang, lưu ra `test_images/synth_<tên>.jpg`.
-- Gọi `detect_document` và so với góc thật → in sai số trung bình (px), hoặc
-  "KHÔNG TÌM THẤY".
-
----
-
-### A6. Mẹo để quét tốt
-
-- Đặt giấy trên nền **tương phản** (giấy trắng trên bàn tối là tốt nhất).
-- Để thấy đủ cả 4 góc; tránh tay che mép giấy.
-- Ánh sáng đều; bóng đổ nhẹ được xử lý nhưng bóng gắt có thể làm hỏng chế độ `bw`.
-- Ảnh khó tự phát hiện → dùng chọn góc thủ công (`M` khi chạy camera, hoặc tự hiện khi quét ảnh tĩnh).
+- Creates a white 800×1100 "paper page" with simulated text and a frame.
+- For 4 scenarios, warps the page onto a noisy-texture background using 4 known corners, adds a horizontal
+  shadow, and saves it as `test_images/synth_<name>.jpg`.
+- Calls `detect_document` and compares the result with the true corners → prints the mean error (px), or
+  "NOT FOUND".
 
 ---
 
-# Part B. AR Image Replacement (Person 2)
+### A6. Tips for good scans
+
+- Place the paper on a **contrasting** background (white paper on a dark table works best).
+- Keep all 4 corners visible; avoid covering the edges of the paper with your hand.
+- Use even lighting. Light shadows are handled, but harsh shadows can break the `bw` mode.
+- If a document cannot be detected automatically, select the corners manually (`M` in camera mode; it opens by itself for still images).
+
+---
+
+# Part B. AR Image Replacement (Đăng Hào)
 
 Replaces the image on a flat surface (poster, book cover) with another image in real time. The surface is recognised with SIFT/ORB features and RANSAC, followed by KLT tracking between detections, and the replacement is warped with the homography and blended with a feathered edge. An occlusion mask keeps the hand in front of the picture. Like Part A, it has no built-in input images: you provide the reference and replacement images (`-r`, `-p`). Put your own images and recorded clips in `ar_data/` (git-ignored, like `test_images/` of Part A); results go to `output/`. Part B does not modify any file of Part A.
 
