@@ -23,7 +23,7 @@ python app.py scan -s 0 -m color       # scan directly
 python app.py ar   -r ar_data/<reference>.png -p scan --occlusion skin     # AR needs your own reference image
 ```
 
-In the menu, options 2 and 3 ask for the path of the reference image (and of the replacement image for option 2). `app.py` option `--occlusion` takes `off`, `diff`, `skin` or `both`; `-p scan` uses the newest `output/scan_*.png` as the replacement image (task 4.2).
+In the menu, options 2 and 3 ask for the path of the reference image (and of the replacement image for option 2). `app.py` option `--occlusion` takes `off`, `diff`, `skin` or `both`; `-p scan` uses the newest `output/scan_*.png` as the replacement image.
 
 ## 2. Folder structure
 
@@ -128,7 +128,7 @@ for each case. Run it from the repository root because the script writes to rela
 
 | Parameter | default | meaning |
 |---------|----------|---------|
-| `-i, --image` | — | Path of a still image. If omitted, the camera mode is started |
+| `-i, --image` | Path of a still image. If omitted, the camera mode is started |
 | `-m, --mode` | `bw` | `color` / `grayscale` / `bw` |
 | `-d, --debug` | off | Shows the contour that was found (still images only) |
 | `-s, --source` | `0` | Webcam index (`0`, `1`, …) or the URL of a video stream |
@@ -305,20 +305,20 @@ Replaces the image on a flat surface (poster, book cover) with another image in 
 
 ### B1. Files
 
-| File | Task | Role |
-|---|---|---|
-| `ar/features.py` | 3.2 | SIFT / ORB / AKAZE behind one interface |
-| `ar/matcher.py` | 3.3, 3.4 | matching, ratio test, RANSAC homography, validity checks of H |
-| `ar/overlay.py` | 3.4 | warp + feathered blend (`replace`, fast `Overlayer` for video) |
-| `ar/occlusion.py` | 3.5 | keeps occluders (hands): in-plane difference mask and skin mask |
-| `ar/tracker.py` | 3.6 | periodic detection + KLT optical flow + RANSAC + corner smoothing (`PlanarTracker`) |
-| `ar/realtime.py` | 3.6, 3.7 | camera/video loop, HUD, video and CSV logging |
-| `ar_main.py` | 4.2 | CLI `image` and `live` |
-| `app.py` | 4.1 | unified menu |
-| `tools/make_synthetic_ar_video.py` | 5.3 | synthetic video with ground truth |
-| `tools/benchmark.py` | 3.7, 5.3, 5.4 | replays a clip with SIFT/ORB under normal and dark light, writes a CSV |
-| `tools/record_raw.py` | — | records a raw webcam clip for repeatable experiments |
-| `tools/check_video_writer.py` | — | checks that OpenCV can write mp4/avi on this machine |
+| File | Role |
+|---|---|
+| `ar/features.py` | SIFT / ORB / AKAZE behind one interface |
+| `ar/matcher.py` | matching, ratio test, RANSAC homography, validity checks of H |
+| `ar/overlay.py` | warp + feathered blend (`replace`, fast `Overlayer` for video) |
+| `ar/occlusion.py` | keeps occluders (hands): in-plane difference mask and skin mask |
+| `ar/tracker.py` | periodic detection + KLT optical flow + RANSAC + corner smoothing (`PlanarTracker`) |
+| `ar/realtime.py` | camera/video loop, HUD, video and CSV logging |
+| `ar_main.py` | CLI `image` and `live` |
+| `app.py` | unified menu |
+| `tools/make_synthetic_ar_video.py` | synthetic video with ground truth |
+| `tools/benchmark.py` | replays a clip with SIFT/ORB under normal and dark light, writes a CSV |
+| `tools/record_raw.py` | records a raw webcam clip for repeatable experiments |
+| `tools/check_video_writer.py` | checks that OpenCV can write mp4/avi on this machine |
 
 ### B2. Commands
 
@@ -349,8 +349,8 @@ python tools/benchmark.py --clip ar_data/<clip>.mp4 --ref ar_data/<reference>.pn
 | `--fit` | `cover` | how the replacement is fitted: `cover`, `stretch`, `contain` |
 | `--occlusion` | `off` | `off`, `diff`, `skin`, `both` |
 | `-s, --source` | `0` | webcam index, video file or URL |
-| `--save`, `--log` | — | write the result video / a per-frame CSV log |
-| `--no-display`, `--max-frames`, `--loop` | — | headless run, frame limit, loop a file |
+| `--save`, `--log` | write the result video / a per-frame CSV log |
+| `--no-display`, `--max-frames`, `--loop` | headless run, frame limit, loop a file |
 
 Keys in the live window: `Q`/`Esc` quit, `O` occlusion on/off, `D` debug overlay on/off, `R` force a new detection, `S` save the current frame to `output/`, `SPACE` pause.
 
